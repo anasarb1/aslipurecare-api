@@ -3,8 +3,14 @@ AslipureCare API - Test Suite
 Run with: pytest tests/ -v
 """
 
+import os
+
 import pytest
 from app import app, db, Product
+
+# Dummy credentials set in tests/conftest.py
+TEST_USER = os.environ["ADMIN_USER"]
+TEST_PASS = os.environ["ADMIN_PASS"]
 
 
 @pytest.fixture
@@ -31,7 +37,7 @@ def client():
 
 def get_token(client):
     """Helper: get a valid JWT token."""
-    r = client.post("/auth/token", json={"username": "admin", "password": "aslipure2024"})
+    r = client.post("/auth/token", json={"username": TEST_USER, "password": TEST_PASS})
     return r.get_json()["access_token"]
 
 
@@ -72,7 +78,7 @@ def test_get_products_returns_list(client):
 # 4. POST /auth/token with valid credentials returns a token
 # ---------------------------------------------------------------------------
 def test_auth_token_valid_credentials(client):
-    r = client.post("/auth/token", json={"username": "admin", "password": "aslipure2024"})
+    r = client.post("/auth/token", json={"username": TEST_USER, "password": TEST_PASS})
     assert r.status_code == 200
     data = r.get_json()
     assert "access_token" in data
@@ -83,7 +89,7 @@ def test_auth_token_valid_credentials(client):
 # 5. POST /auth/token with wrong password returns 401
 # ---------------------------------------------------------------------------
 def test_auth_token_wrong_password(client):
-    r = client.post("/auth/token", json={"username": "admin", "password": "wrongpassword"})
+    r = client.post("/auth/token", json={"username": TEST_USER, "password": "wrong-password"})
     assert r.status_code == 401
     assert "error" in r.get_json()
 

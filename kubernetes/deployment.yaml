@@ -41,21 +41,20 @@ spec:
           ports:
             - containerPort: 5000
 
-          # Environment variables — use a Secret for JWT_SECRET_KEY and ADMIN_PASS
-          # in a real cluster rather than plain text values here.
+          # JWT_SECRET_KEY and ADMIN_PASS come from a Kubernetes Secret. The app
+          # will not start without them. Create it first with:
+          #   kubectl create secret generic aslipurecare-secrets           #     --from-literal=jwt-secret-key=... --from-literal=admin-pass=...
           env:
             - name: JWT_SECRET_KEY
               valueFrom:
                 secretKeyRef:
                   name: aslipurecare-secrets
                   key: jwt-secret-key
-                  optional: true   # falls back to in-code default if secret absent
             - name: ADMIN_PASS
               valueFrom:
                 secretKeyRef:
                   name: aslipurecare-secrets
                   key: admin-pass
-                  optional: true
             - name: DATABASE_URL
               value: "sqlite:///products.db"
 

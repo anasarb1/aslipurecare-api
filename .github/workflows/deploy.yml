@@ -71,6 +71,10 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Start Flask development server (background)
+        env:
+          # Dummy values, only used inside this CI job
+          JWT_SECRET_KEY: ci-only-jwt-secret-not-used-anywhere-else
+          ADMIN_PASS: ci-only-password
         run: |
           python app.py &
           sleep 3
