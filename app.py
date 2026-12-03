@@ -27,12 +27,22 @@ logging.basicConfig(
 logger = logging.getLogger("aslipurecare")
 
 # ---------------------------------------------------------------------------
+# Required settings (no defaults, so secrets never live in the code)
+# ---------------------------------------------------------------------------
+def require_env(name):
+    """Return an environment variable, or stop with a clear error if it is missing."""
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(f"Environment variable {name} must be set (see .env.example)")
+    return value
+
+# ---------------------------------------------------------------------------
 # App + DB + JWT
 # ---------------------------------------------------------------------------
 app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///products.db")
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY", "dev-secret-key-change-in-prod!!")
+app.config["JWT_SECRET_KEY"] = require_env("JWT_SECRET_KEY")
 
 db  = SQLAlchemy(app)
 jwt = JWTManager(app)
@@ -162,12 +172,12 @@ def expired_token_callback(jwt_header, jwt_payload):
 # Auth route
 # ---------------------------------------------------------------------------
 ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
-ADMIN_PASS = os.environ.get("ADMIN_PASS", "aslipure2024")
+ADMIN_PASS = require_env("ADMIN_PASS")
 
 @app.route("/auth/token", methods=["POST"])
 @log_request
 def get_token():
-    """Issue a JWT. Body: { "username": "admin", "password": "aslipure2024" }"""
+    """Issue a JWT. Body: { "username": "...", "password": "..." }"""
     data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Request body must be valid JSON"}), 400

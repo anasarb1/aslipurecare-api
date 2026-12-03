@@ -19,9 +19,9 @@ services:
       - "5000:5000"
     environment:
       - FLASK_ENV=production
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-dev-secret-key-change-in-prod!!}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
       - ADMIN_USER=${ADMIN_USER:-admin}
-      - ADMIN_PASS=${ADMIN_PASS:-aslipure2024}
+      - ADMIN_PASS=${ADMIN_PASS:?Set ADMIN_PASS in .env}
       - DATABASE_URL=${DATABASE_URL:-sqlite:///products.db}
     volumes:
       # Persist the SQLite database across container restarts

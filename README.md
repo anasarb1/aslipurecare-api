@@ -24,10 +24,12 @@ A Python Flask microservice that exposes skincare product data via a REST API. V
 
 ### 1. Get a token
 
+Use the `ADMIN_USER` and `ADMIN_PASS` values you set (see Environment Variables).
+
 ```bash
 curl -X POST http://localhost:5000/auth/token \
      -H "Content-Type: application/json" \
-     -d '{"username":"admin","password":"aslipure2024"}'
+     -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}"
 ```
 
 Response:
@@ -60,15 +62,17 @@ To use a different database, set the `DATABASE_URL` environment variable (e.g. a
 
 ## Environment Variables
 
-| Variable        | Required | Default                            | Description                        |
-|-----------------|----------|------------------------------------|------------------------------------|
-| `JWT_SECRET_KEY`| Yes      | `dev-secret-key-change-in-prod!!`  | Secret used to sign JWT tokens     |
-| `ADMIN_USER`    | No       | `admin`                            | Username for token endpoint        |
-| `ADMIN_PASS`    | No       | `aslipure2024`                     | Password for token endpoint        |
-| `DATABASE_URL`  | No       | `sqlite:///products.db`            | SQLAlchemy database URI            |
-| `PORT`          | No       | `5000`                             | Port (set automatically on Render) |
+| Variable         | Required | Default                 | Description                        |
+|------------------|----------|-------------------------|------------------------------------|
+| `JWT_SECRET_KEY` | Yes      | none                    | Secret used to sign JWT tokens     |
+| `ADMIN_PASS`     | Yes      | none                    | Password for the token endpoint    |
+| `ADMIN_USER`     | No       | `admin`                 | Username for the token endpoint    |
+| `DATABASE_URL`   | No       | `sqlite:///products.db` | SQLAlchemy database URI            |
+| `PORT`           | No       | `5000`                  | Port (set automatically on Render) |
 
-Copy `.env.example` to `.env` and fill in production values before deploying.
+The app will not start if `JWT_SECRET_KEY` or `ADMIN_PASS` is missing. There are no default secrets in the code.
+
+Copy `.env.example` to `.env` and fill in your own values. `.env` is in `.gitignore`, so it is never committed.
 
 ---
 
@@ -80,12 +84,17 @@ Copy `.env.example` to `.env` and fill in production values before deploying.
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+export JWT_SECRET_KEY="any-long-random-string"   # Windows PowerShell: $env:JWT_SECRET_KEY="..."
+export ADMIN_PASS="choose-a-password"
 python app.py
 ```
 
 ### Option 2 — Docker Compose (recommended)
 
+Docker Compose reads `JWT_SECRET_KEY` and `ADMIN_PASS` from `.env`.
+
 ```bash
+cp .env.example .env           # then edit .env
 docker compose up --build
 docker compose up -d --build   # background
 docker compose down
@@ -95,7 +104,7 @@ docker compose down
 
 ```bash
 docker build -t aslipurecare-api .
-docker run -p 5000:5000 aslipurecare-api
+docker run --env-file .env -p 5000:5000 aslipurecare-api
 ```
 
 ---
@@ -121,7 +130,7 @@ curl http://localhost:5000/products/1
 # Get a token then create a product
 TOKEN=$(curl -s -X POST http://localhost:5000/auth/token \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"aslipure2024"}' | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+  -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}" | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
 
 curl -X POST http://localhost:5000/products \
      -H "Content-Type: application/json" \
@@ -134,39 +143,48 @@ curl -X POST http://localhost:5000/products \
 ## Running tests
 
 ```bash
-pip install pytest
+pip install -r requirements.txt pytest
 pytest tests/ -v
 ```
+
+`tests/conftest.py` sets dummy credentials before the app loads, so the tests need no `.env` and use no real secrets. The tests use an in-memory SQLite database.
 
 ---
 
 ## CI/CD Pipeline
 
-The GitHub Actions workflow lives in `.github/workflows/deploy.yml` and runs on every push to `main`.
+The GitHub Actions workflow lives in `.github/workflows/deploy.yml`. It runs on every push and pull request to `main`. It has three jobs, and each one only runs if the one before it passed.
 
 ```
-push to main
+push / pull request to main
      │
      ▼
 ┌─────────────────────────────────────┐
-│  Job 1 — build                      │
-│  • Checkout code                    │
+│  Job 1 — test                       │
 │  • Set up Python 3.11               │
 │  • pip install -r requirements.txt  │
-│  • Start Flask app (background)     │
-│  • curl / and /health smoke tests   │
-│  • Assert /products returns 200     │
+│  • Run pytest tests/test_app.py     │
 └────────────────┬────────────────────┘
                  │ on success
                  ▼
 ┌─────────────────────────────────────┐
-│  Job 2 — docker                     │
-│  • Checkout code                    │
-│  • Set up Docker Buildx             │
-│  • Build Docker image               │
-│  • Verify image exists              │
+│  Job 2 — build                      │
+│  • Start the app in the background  │
+│    (dummy secrets, CI only)         │
+│  • GET / returns 200                │
+│  • GET /health says "healthy"       │
+│  • GET /products returns 200        │
+└────────────────┬────────────────────┘
+                 │ on success
+                 ▼
+┌─────────────────────────────────────┐
+│  Job 3 — docker                     │
+│  • Build the Docker image (no push) │
+│  • Check the image exists           │
 └─────────────────────────────────────┘
 ```
+
+The pipeline builds the image but does not push or deploy it. Render deploys the app separately, using `render.yaml`.
 
 ---
 
@@ -180,7 +198,10 @@ aslipurecare-api/
 ├── docker-compose.yml            # Local orchestration
 ├── render.yaml                   # Render.com deployment config
 ├── .env.example                  # Environment variable template
+├── locustfile.py                 # Load test (Locust)
+├── kubernetes/                   # Deployment and Service manifests
 ├── tests/
+│   ├── conftest.py               # Dummy credentials for tests
 │   └── test_app.py               # Pytest test suite
 ├── docs/                         # Static frontend (GitHub Pages)
 ├── .github/
@@ -193,7 +214,7 @@ aslipurecare-api/
 
 ## Logging
 
-Every request is logged to stdout in structured format:
+Requests to every route except `/metrics` are logged to stdout:
 
 ```
 2026-04-14T18:00:00+0000 [INFO] aslipurecare - REQUEST  | ... | GET /health | ip=172.17.0.1
